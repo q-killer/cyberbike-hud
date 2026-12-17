@@ -1,12 +1,14 @@
 # CyberBike HUD
 
+[![Tests](https://github.com/q-killer/cyberbike-hud/actions/workflows/test.yml/badge.svg)](https://github.com/q-killer/cyberbike-hud/actions/workflows/test.yml)
+
 A heads-up display for your phone: speed, lean, power, hazards, weather and squad position, drawn as a floating demoscene-style HUD. One HTML file, no build step, no install.
 
 **Try it:** https://raw.githack.com/q-killer/cyberbike-hud/main/cyberbike.html
 
 ## Running it
 
-- Open `cyberbike.html` over **https** or on **localhost**. Browsers only allow GPS, motion sensors, camera and microphone on secure pages.
+- Open `cyberbike.html` over **https** or on **localhost**. Browsers only allow GPS, motion sensors, camera and microphone on secure pages. To run it on your own computer, run `python3 -m http.server` in this folder and open http://localhost:8000/cyberbike.html. Opening the file directly (`file://`) won't get GPS.
 - Allow location when asked. On iPhone, tap the screen once so the page can ask for motion-sensor access.
 - Mount the phone on the bars (or wherever you like) and press **START TRIP**.
 - Everything runs in the browser. Weather, hazards and radar come from free public services (Open-Meteo, OpenStreetMap Overpass, RainViewer); radio comes from SomaFM and similar stations.
@@ -92,24 +94,68 @@ Each number below matches a working code path in `cyberbike.html` (module names 
 38. **Captain's log.** LOGS lists saved trips. `[TripLogger.openModal]`
 39. **Trip debrief.** At the end of a trip you get a report with date, duration, distance, average and top speed, top altitude, average watts, total energy, fuel used, weather, wind and hazards passed, which you can copy. `[TripLogger.buildReport, copyReport]`
 
-## What has been checked, and what hasn't
+## Testing
 
-Checked here without a phone, using a simulated browser (jsdom) with fake GPS, motion, audio, camera and network:
+Two automatic tests run on GitHub on every push and pull request (see the **Tests** badge at the top). Neither changes the app: it stays one HTML file with no build step. The tests only need Node.js.
 
-- The page loads with no script errors.
-- All 63 buttons and tap zones run their handlers without errors.
-- All five craft modes switch and show the right instruments.
-- A simulated 15 mph ride starts the trip, counts distance, records breadcrumbs and gives about 100 W on the flat, which matches the physics.
-- Skydive fall rate and freefall phase, the JUMP and BOT labels, crash detection (a pothole does nothing, a crash and stop does), and receiving a squad SOS.
-- One redraw loop at a steady frame rate, even after resizes.
+```
+npm install
+npm test                                  # simulated ride in jsdom, about 20 seconds
+npx playwright install chromium
+npm run test:browser                      # same ride in real headless Chromium
+```
 
-Not checked yet, because it needs real hardware or a real browser:
+**`npm test` (tests/smoke.jsdom.js)** loads the page with fake GPS, motion sensors, audio, camera, WebRTC and network, rides at 15 mph, and checks:
+
+1. No script errors, and every one of the 63 buttons and tap zones runs.
+2. The trip starts by itself, counts distance and records breadcrumbs (features 6, 11).
+3. Only one redraw loop runs, even after the screen is resized.
+4. All five craft modes switch and get their own layout (features 1, 2).
+5. Skydive sees freefall at real fall rates and labels the timer JUMP (feature 24).
+6. Bike power reads about 100 W at 15 mph on the flat and shows energy in kJ (feature 9).
+7. A pothole at speed doesn't start a crash SOS, a crash and stop does, and a tap cancels it (feature 26).
+8. A squad member's SOS shows on screen (feature 31).
+
+**`npm run test:browser` (tests/browser.js)** runs the ride in real headless Chromium, checks there are no uncaught errors, that the HUD canvas actually draws in every mode and that all controls run, and saves a phone-sized screenshot of each mode to `test-results/`. On GitHub, open a run under **Actions** and download **screenshots** to see them.
+
+Weather, hazards and radar are answered with canned data in both tests, and radio streams are blocked, so the tests never depend on outside services.
+
+### Still needs a real phone
+
+The tests can't cover these, so check them on a phone after a big change:
 
 - Real GPS, motion sensors, camera, microphone and screen wake.
-- How the sprites, themes, AR and night vision actually look.
-- WebRTC squad link and voice between two phones, and acoustic pairing in real noise.
-- Live radio streams, weather, hazards and radar from the real services.
-- Video recording output.
+- The squad link and voice between two phones, and acoustic pairing in real noise.
+- Live radio streams, and the real weather, hazard and radar services.
+- AR over a real camera view, night vision, and video recording output.
+
+## Code map
+
+Everything is in `cyberbike.html`: CSS at the top, the HUD markup, then one script made of plain objects.
+
+| Module | Does |
+|---|---|
+| `CFG`, `STATE` | Settings and all live values |
+| `Engine` | GPS fixes, trip start and stop, startup |
+| `Hardware` | Motion and orientation sensors (lean, G, parallax) |
+| `Graphics` | The canvas HUD, drawn every frame by `renderHUD`, and the craft sprites |
+| `Avionics` | Craft modes, themes, fuel, waypoints |
+| `PowerCalc` | Watts, energy, VO₂ and headwind |
+| `SportEngine` | Sprint, splits, speed alert, crash detection, skydive and dive |
+| `HazardEngine`, `API` | Hazard alerts, weather, OpenStreetMap hazards, radar, theme |
+| `DeadReckoning`, `GPX` | Position when GPS drops, GPX route import |
+| `Mesh`, `AcousticSync`, `Comms` | Squad link, pairing tone, push-to-talk |
+| `Radio`, `Horn` | Internet radio and horn sounds |
+| `AR`, `Recorder` | Camera windshield, night vision, video recording |
+| `TripLogger` | Auto-save, captain's log, trip debrief |
+| `UX`, `MathUtils`, `ThemeCache`, `DOM` | Drag and pinch, fullscreen, helpers, cached elements |
+
+## Making changes
+
+- Keep it one file with no build step. Libraries, if any, come from a CDN.
+- Make small, targeted edits rather than rewriting whole sections, so working code stays intact.
+- Run `npm test` before you push, and add a check to `tests/smoke.jsdom.js` when you fix a bug, so it can't come back.
+- Keep US units (mph, feet, °F, miles).
 
 ## History
 

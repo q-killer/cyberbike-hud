@@ -1,0 +1,14 @@
+{
+  "name": "cyberbike-hud",
+  "private": true,
+  "description": "Tests for CyberBike HUD. The app itself is cyberbike.html and needs no install or build.",
+  "license": "AGPL-3.0-only",
+  "scripts": {
+    "test": "node tests/smoke.jsdom.js",
+    "test:browser": "node tests/browser.js"
+  },
+  "devDependencies": {
+    "jsdom": "24.1.3",
+    "playwright": "1.49.1"
+  }
+}
