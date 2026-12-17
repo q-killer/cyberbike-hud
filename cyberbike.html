@@ -732,7 +732,7 @@
 </div><!-- /hud-wrapper -->
 
 <!-- Fullscreen/AR coordinate bar — geocaching precision -->
-<div id="coord-bar" onclick="navigator.clipboard?.writeText(document.getElementById('coord-text').textContent).then(()=>HazardEngine.showToast('📋 Copied!'))" title="Tap to copy coordinates">
+<div id="coord-bar" onclick="navigator.clipboard?.writeText(document.getElementById('coord-text').textContent).then(()=>HazardEngine.showToast('📋 Copied!'), ()=>HazardEngine.showToast('📋 Copy blocked by browser'))" title="Tap to copy coordinates">
     <span id="coord-text">-- ° N, -- ° W</span>
     <span id="coord-acc" style="opacity:0.5;margin-left:8px;font-size:9px;"></span>
 </div>
@@ -1140,7 +1140,7 @@ const TripLogger = {
 
     copyReport() {
         const text = document.getElementById('report-content').innerText;
-        if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => MathUtils.say("Report copied"));
+        if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => MathUtils.say("Report copied"), () => HazardEngine.showToast('📋 Copy blocked by browser'));
     },
 
     openModal() {
@@ -1556,6 +1556,8 @@ window.Mesh = {
         else if (navigator.clipboard) navigator.clipboard.writeText(token).then(()=>{
             document.getElementById('mesh-status').innerText = 'TOKEN COPIED';
             document.getElementById('mesh-status').style.color = 'var(--nav)';
+        }, () => {
+            document.getElementById('mesh-status').innerText = 'COPY BLOCKED: SELECT AND COPY THE TOKEN';
         });
     },
 
