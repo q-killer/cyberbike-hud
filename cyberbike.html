@@ -444,54 +444,63 @@
             background: var(--squad); color: #000;
         }
         body.fullscreen #station-picker { position: fixed; top: 55px; bottom: auto; }
-        /* ── MODE-AWARE UI PROMINENCE ── */
-        /* Base: all secondary elements visible at normal opacity */
+        /* ══ PER-MODE INSTRUMENT MATRIX ══
+           Each mode shows only the instruments that matter in it. display:none
+           removes irrelevant blocks entirely instead of dimming them.
+           Blocks: #alt-block #fuel-block #power-block #wx-block (left)
+                   #dist-block #time-block #wpt-block #secondary-instrument (right) */
 
-        /* SKYDIVE (mode 3) — altitude is life. De-emphasize everything except alt display.
-           Speed becomes fallrate. Fuel/dist/mesh irrelevant at 120mph. */
-        body.mode-skydive .left-avionics .lbl:not(.alt-lbl),
-        body.mode-skydive .left-avionics .val:not(.alt-val),
-        body.mode-skydive .left-avionics #time-rem,
-        body.mode-skydive #bottom-bar,
-        body.mode-skydive #ctrl-rec-btn,
-        body.mode-skydive #ctrl-horn-btn { opacity: 0.2 !important; pointer-events: none; }
-        body.mode-skydive .speed-value { font-size: 52px !important; color: var(--danger) !important;
-            text-shadow: 0 0 20px var(--danger), 0 0 40px rgba(239,68,68,0.4) !important; }
-        body.mode-skydive #speed-unit-label { color: var(--danger) !important; font-size: 14px !important; }
+        /* PLANE (mode 0): ALT + FUEL core, full nav suite, no WATTS. */
+        body.mode-plane #power-block { display: none !important; }
 
-        /* DIVE (mode 4) — NDL is oxygen. Depth primary. Speed/heading irrelevant.
-           Make NDL/depth visually dominant. */
-        body.mode-dive #bottom-bar,
-        body.mode-dive #ctrl-rec-btn,
-        body.mode-dive #ctrl-horn-btn,
-        body.mode-dive #ctrl-sport-btn { opacity: 0.2 !important; pointer-events: none; }
-        body.mode-dive .speed-value { color: #38bdf8 !important;
-            text-shadow: 0 0 14px #38bdf8, 0 0 30px rgba(56,189,248,0.35) !important; }
-        body.mode-dive #speed-unit-label { color: #38bdf8 !important; }
-        body.mode-dive .top-hdg { opacity: 0.35 !important; } /* heading irrelevant underwater */
-
-        /* BIKE (mode 2) — power zones and effort. Fuel = water. Heading less critical.
-           Make watts prominent, heading de-emphasized. */
-        body.mode-bike .top-hdg { opacity: 0.55 !important; font-size: 20px !important; }
-        body.mode-bike #power-block { display: block !important; }
-        body.mode-bike .speed-value { color: var(--nav) !important;
-            text-shadow: 0 0 12px var(--nav), 0 0 25px rgba(52,211,153,0.3) !important; }
-
-        /* UFO (mode 1) — exploration, spectacle. Everything looks good.
-           Squad/mesh is "alien communion" — make it prominent. */
+        /* UFO (mode 1): spectacle. SPEED/DIST/TIME/ALT. No fuel, watts or wx. */
+        body.mode-ufo #fuel-block,
+        body.mode-ufo #power-block,
+        body.mode-ufo #wx-block { display: none !important; }
         body.mode-ufo #ats-badge { opacity: 1 !important; color: var(--primary) !important;
             border-color: var(--primary) !important; box-shadow: 0 0 10px rgba(57,255,20,0.4); }
         body.mode-ufo .speed-value { letter-spacing: 2px; }
 
-        /* PLANE (mode 0) — VSI and altitude are navigation-critical. Normal prominence. */
-        /* (no overrides needed — default layout is pilot-optimized) */
-        /* Mode-aware ctrl-bar button prominence */
+        /* BIKE (mode 2): WATTS + VO2 lead the left panel. No ALT/MPG, no FUEL. TEMP stays. */
+        body.mode-bike #alt-block,
+        body.mode-bike #fuel-block { display: none !important; }
+        body.mode-bike #power-block { display: block !important; }
+        body.mode-bike .top-hdg { opacity: 0.55 !important; font-size: 20px !important; }
+        body.mode-bike .speed-value { color: var(--nav) !important;
+            text-shadow: 0 0 12px var(--nav), 0 0 25px rgba(52,211,153,0.3) !important; }
+
+        /* SKYDIVE (mode 3): ALT primary (speed slot), fall rate secondary, JUMP time. */
+        body.mode-skydive #alt-block,
+        body.mode-skydive #fuel-block,
+        body.mode-skydive #power-block,
+        body.mode-skydive #wx-block,
+        body.mode-skydive #dist-block,
+        body.mode-skydive #wpt-block,
+        body.mode-skydive #music-strip,
+        body.mode-skydive #bottom-bar { display: none !important; }
         body.mode-skydive #ctrl-rec-btn,
         body.mode-skydive #ctrl-horn-btn,
         body.mode-skydive #ctrl-sport-btn { opacity: 0.18 !important; pointer-events: none !important; }
+        body.mode-skydive .speed-value { font-size: 52px !important; color: var(--danger) !important;
+            text-shadow: 0 0 20px var(--danger), 0 0 40px rgba(239,68,68,0.4) !important; }
+        body.mode-skydive #speed-unit-label { color: var(--danger) !important; font-size: 14px !important; }
+        body.mode-skydive .top-hdg { opacity: 0.5 !important; }
+
+        /* DIVE (mode 4): DEPTH primary, NDL secondary, BOTTOM time, water TEMP. */
+        body.mode-dive #alt-block,
+        body.mode-dive #fuel-block,
+        body.mode-dive #power-block,
+        body.mode-dive #dist-block,
+        body.mode-dive #wpt-block,
+        body.mode-dive #music-strip,
+        body.mode-dive #bottom-bar { display: none !important; }
         body.mode-dive #ctrl-rec-btn,
         body.mode-dive #ctrl-horn-btn,
         body.mode-dive #ctrl-sport-btn { opacity: 0.18 !important; pointer-events: none !important; }
+        body.mode-dive .speed-value { color: #38bdf8 !important;
+            text-shadow: 0 0 14px #38bdf8, 0 0 30px rgba(56,189,248,0.35) !important; }
+        body.mode-dive #speed-unit-label { color: #38bdf8 !important; }
+        body.mode-dive .top-hdg { opacity: 0.25 !important; }
         body.mode-plane #ctrl-sport-btn,
         body.mode-plane #ctrl-horn-btn { opacity: 0.35; }
 
@@ -576,15 +585,17 @@
         </div>
 
         <div class="overlay left-avionics">
-            <!-- ALT block: tappable — future: tap to set QNH or show details -->
-            <div class="lbl" style="margin-top:0;">⛰️ ALT</div>
-            <div class="val"><span id="altitude">0</span><span class="unit">FT</span></div>
-            <div class="sub-val" id="vsi">-- MPG</div>
+            <div id="alt-block">
+                <div class="lbl" style="margin-top:0;">⛰️ ALT</div>
+                <div class="val"><span id="altitude">0</span><span class="unit">FT</span></div>
+                <div class="sub-val" id="vsi">-- MPG</div>
+            </div>
 
-            <!-- FUEL block: tappable → open fuel calibration -->
-            <div class="lbl clickable" onclick="Avionics.openFuel()" style="margin-top:6px;cursor:pointer;">⛽ FUEL</div>
-            <div class="val clickable" onclick="Avionics.openFuel()" ondblclick="Avionics.quickRefuel()" title="Double-tap: instant refuel" style="cursor:pointer;"><span id="fuel-rem">5.0</span><span class="unit">G</span></div>
-            <div class="sub-val clickable" onclick="Avionics.openFuel()" id="time-rem" style="cursor:pointer;">TTE: 2:30</div>
+            <div id="fuel-block">
+                <div class="lbl clickable" onclick="Avionics.openFuel()" style="margin-top:6px;cursor:pointer;">⛽ FUEL</div>
+                <div class="val clickable" onclick="Avionics.openFuel()" ondblclick="Avionics.quickRefuel()" title="Double-tap: instant refuel" style="cursor:pointer;"><span id="fuel-rem">5.0</span><span class="unit">G</span></div>
+                <div class="sub-val clickable" onclick="Avionics.openFuel()" id="time-rem" style="cursor:pointer;">TTE: 2:30</div>
+            </div>
 
             <!-- Cyclist power metrics — shown when craft=bike -->
             <div id="power-block" style="display:none;">
@@ -611,11 +622,15 @@
                 <div class="sub-val" id="sec-sub" style="font-size:10px;"></div>
             </div>
 
-            <div class="lbl">📏 DIST</div>
-            <div class="val"><span id="distance">0.0</span><span class="unit" id="dist-unit-label">MI</span></div>
+            <div id="dist-block">
+                <div class="lbl">📏 DIST</div>
+                <div class="val"><span id="distance">0.0</span><span class="unit" id="dist-unit-label">MI</span></div>
+            </div>
 
-            <div class="lbl">⏱️ TIME</div>
-            <div class="val" id="trip-time">00:00</div>
+            <div id="time-block">
+                <div class="lbl" id="time-lbl">⏱️ TIME</div>
+                <div class="val" id="trip-time">00:00</div>
+            </div>
 
             <!-- WPT: tappable → open waypoint picker. Hidden when no waypoint set. -->
             <div id="wpt-block" style="display:none;">
@@ -3651,9 +3666,11 @@ const Graphics = {
         if (_domWrite) {
             Graphics._lastDomWrite = now;
             const unitEl = document.getElementById('speed-unit-label');
+            const timeLbl = document.getElementById('time-lbl');
             if (STATE.craftMode === 3) {
                 DOM.speed.innerText = Math.round(STATE.altFt).toLocaleString();
                 if (unitEl) unitEl.innerText = {ascent:'FT ↑',freefall:'FT ▼',canopy:'FT 🪂'}[STATE.skyPhase]||'FT';
+                if (timeLbl) timeLbl.innerText = '⏱️ JUMP';
                 if (DOM.secInst) {
                     DOM.secInst.style.display = 'block';
                     const ffMph = Math.round(Math.abs(STATE._vsiFpm||0)/88*60);
@@ -3664,6 +3681,7 @@ const Graphics = {
             } else if (STATE.craftMode === 4) {
                 DOM.speed.innerText = STATE.diveDepthFt.toFixed(1);
                 if (unitEl) unitEl.innerText = 'FT DEPTH';
+                if (timeLbl) timeLbl.innerText = '⏱️ BOT';
                 if (DOM.secInst) {
                     DOM.secInst.style.display = 'block';
                     const ndl = STATE.diveNDLMin;
@@ -3674,6 +3692,7 @@ const Graphics = {
             } else {
                 DOM.speed.innerText = STATE.spdMph.toFixed(1);
                 if (unitEl) unitEl.innerText = 'MPH';
+                if (timeLbl) timeLbl.innerText = '⏱️ TIME';
                 if (DOM.secInst) DOM.secInst.style.display = 'none';
             }
         }
