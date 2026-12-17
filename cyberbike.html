@@ -602,6 +602,7 @@
                 <div class="lbl">⚡ WATTS</div>
                 <div class="val"><span id="watts-now">0</span><span class="unit">W</span></div>
                 <div class="sub-val" id="vo2-display">VO₂: --</div>
+                <div class="sub-val" id="kj-display">0 kJ</div>
             </div>
 
             <!-- Weather block — shown once wx data arrives -->
@@ -954,7 +955,7 @@ const STATE = {
     sprintMode: false, sprintStart: 0, sprintBest: 0,
     cadenceTarget: 0,
     crashGuard: true,
-    _crashTs: 0, lastG: 0,
+    _crashTs: 0, _crashSpikeTs: 0, lastG: 0,
     // Skydiving mode
     deployAlt: 2500,
     _deployAlerted: false,
@@ -1282,6 +1283,7 @@ const PowerCalc = {
         if (STATE.craftMode !== 2) return;
         const now = Date.now();
         if (STATE.powerTs === 0) { STATE.powerTs = now; return; }
+        if (now - STATE.powerTs < 1000) return;  // 1 Hz: called every frame from renderHUD
         const dt = (now - STATE.powerTs) / 1000; // seconds
         STATE.powerTs = now;
 
@@ -1290,8 +1292,9 @@ const PowerCalc = {
         let gradePct = 0;
         if (STATE.altBuffer.length >= 2) {
             const altDelta = STATE.altBuffer[STATE.altBuffer.length-1] - STATE.altBuffer[0];
-            const distFt = spdMph * (STATE.altBuffer.length / 10) * 5280 / 3600;
+            const distFt = spdMph * (STATE.altBuffer.length - 1) * 5280 / 3600; // 1 sample per second
             gradePct = distFt > 0 ? (altDelta / distFt) * 100 : 0;
+            gradePct = Math.max(-25, Math.min(25, gradePct)); // GPS altitude jumps must not create fake 5,000 W spikes
         }
 
         const hw = this.headwindMph();
@@ -1308,6 +1311,8 @@ const PowerCalc = {
         DOM.wattsNow.innerText = watts || '--';
         const vo2 = this.estimateVO2(avgW);
         DOM.vo2Disp.innerText = vo2 ? `VO₂≈${vo2} · HW:${hw>=0?'+':''}${hw}` : `HW:${hw>=0?'+':''}${hw}`;
+        const kjEl = document.getElementById('kj-display');
+        if (kjEl) kjEl.innerText = `${Math.round(STATE.totalJoules / 1000)} kJ`;
 
         DOM.powerBlk.style.display = STATE.craftMode === 2 ? 'block' : 'none';
     }
@@ -1628,6 +1633,17 @@ window.Mesh = {
                         vibrate([50, 30, 50, 30, 50]);
                     }
                 }
+            }
+            if (msg.type === 'sos') {
+                // Squad member's crash SOS — previously sent but never handled
+                let where = '';
+                if (STATE.lat && msg.lat) {
+                    const { dist, brg } = MathUtils.getDistAndBearing(STATE.lat, STATE.lon, msg.lat, msg.lon);
+                    where = ` ${dist.toFixed(1)} MI ${MathUtils.getCardinal(brg)}`;
+                }
+                HazardEngine.showToast(`🆘 SQUAD SOS${where}`);
+                vibrate([400, 100, 400, 100, 400]);
+                MathUtils.say('Squad member S O S. Possible crash.' + (where ? ' ' + where.toLowerCase().replace('mi', 'miles') : ''));
             }
             if (msg.type === 'music') {
                 const audio = document.getElementById('squad-music');
@@ -2174,7 +2190,7 @@ window.UX = {
         posBot('hit-wx',    rInner, 0.50);
 
         ThemeCache.update();
-        if (!STATE.active) Graphics.renderHUD();
+        if (!STATE.active) { cancelAnimationFrame(rafId); Graphics.renderHUD(); }
     }
 };
 
@@ -3743,11 +3759,20 @@ const SportEngine = {
         } else { SportEngine._alertFired = 0; }
 
         // ── Crash detection — sudden G spike > 4G delta ──
-        if (STATE.crashGuard) {
+        // Bike mode only, and only if the spike happens while moving AND the
+        // rider is stopped 3s later. A pothole at speed or a dropped phone at a
+        // light won't start the SOS countdown. (No false alerts.)
+        if (STATE.crashGuard && STATE.craftMode === 2) {
             const gMag = Math.hypot(STATE.gX, STATE.gY, STATE.gZ);
             const delta = Math.abs(gMag - STATE.lastG);
             STATE.lastG = gMag;
-            if (delta > 4.0 && STATE._crashTs === 0) {
+            if (delta > 4.0 && STATE.spdMph > 8 && !STATE._crashSpikeTs && STATE._crashTs === 0) STATE._crashSpikeTs = now;
+            let confirmed = false;
+            if (STATE._crashSpikeTs && now - STATE._crashSpikeTs > 3000) {
+                confirmed = STATE.spdMph < 3;
+                STATE._crashSpikeTs = 0;
+            }
+            if (confirmed && STATE._crashTs === 0) {
                 STATE._crashTs = now;
                 vibrate([200, 100, 200, 100, 200]);
                 HazardEngine.showToast('💥 IMPACT — SOS IN 10s');
@@ -3759,7 +3784,7 @@ const SportEngine = {
                             // Auto-SOS via Mesh + TTS
                             MathUtils.say('SOS. Possible crash. Location: ' +
                                 (STATE.lat ? STATE.lat.toFixed(5) + ', ' + STATE.lon.toFixed(5) : 'unknown'));
-                            if (Mesh.connected) Mesh.dc?.send(JSON.stringify({type:'sos', lat:STATE.lat, lon:STATE.lon}));
+                            if (Mesh.connected && Mesh.dc?.readyState === 'open') Mesh.dc.send(JSON.stringify({type:'sos', lat:STATE.lat, lon:STATE.lon}));
                             STATE._crashTs = 0;
                         }
                     } else {
@@ -3797,7 +3822,8 @@ const SportEngine = {
             const vsi = STATE._vsiFpm || 0;
             const alt = STATE.altFt;
             // Phase detection
-            if      (vsi < -200) STATE.skyPhase = 'freefall';    // falling fast
+            // Freefall is ~6,000-11,000 FPM down; under canopy ~800-1,500 FPM down.
+            if      (vsi < -3000) STATE.skyPhase = 'freefall';
             else if (vsi < -50 && STATE.skyPhase === 'freefall') STATE.skyPhase = 'canopy';
             else if (vsi > 100 && STATE.skyPhase !== 'freefall') STATE.skyPhase = 'ascent';
 
@@ -4014,7 +4040,7 @@ window.Engine = {
             DOM.tripTime.innerText = '00:00';
 
             API.applyTheme();
-            Graphics.renderHUD();
+            cancelAnimationFrame(rafId); Graphics.renderHUD();
 
             if (STATE.wakeLock) { STATE.wakeLock.release().catch(()=>{}); STATE.wakeLock = null; }
 
@@ -4097,6 +4123,7 @@ window.Engine = {
                 if (STATE._vsiBuf.length > 8) STATE._vsiBuf.shift();
                 const smoothVsi = STATE._vsiBuf.reduce((a,b) => a+b, 0) / STATE._vsiBuf.length;
                 const displayVsi = Math.abs(smoothVsi) < 30 ? 0 : smoothVsi;
+                STATE._vsiFpm = smoothVsi; // read by skydive phase logic and fall-rate readout
                 if (Math.abs(smoothVsi) > Math.abs(STATE.peakVsiFpm)) STATE.peakVsiFpm = smoothVsi;
 
                 // ── MPG default, FPM on sustained rapid ascent/descent ──
@@ -4120,7 +4147,9 @@ window.Engine = {
             }
 
             if (STATE.lastLat != null) {
-                const crumbDist = MathUtils.haverDist_m(STATE.lastLat, STATE.lastLon, STATE.lat, STATE.lon);
+                const lastCrumb = STATE.crumbs[STATE.crumbs.length - 1];
+                if (!lastCrumb) STATE.crumbs.push({ lat: STATE.lat, lon: STATE.lon });
+                const crumbDist = lastCrumb ? MathUtils.haverDist_m(lastCrumb.lat, lastCrumb.lon, STATE.lat, STATE.lon) : 0;
                 if (crumbDist >= CFG.BREADCRUMB_DIST_M) {
                     STATE.crumbs.push({ lat: STATE.lat, lon: STATE.lon });
                     if (STATE.crumbs.length > CFG.BREADCRUMB_MAX) STATE.crumbs.shift();
@@ -4212,7 +4241,7 @@ window.Engine = {
 
         API.applyTheme();
         ThemeCache.update();   // populate color cache before first paint
-        Graphics.renderHUD();
+        cancelAnimationFrame(rafId); Graphics.renderHUD();
 
         document.getElementById('squad-music').addEventListener('ended', () => Radio._refreshUI());
         document.getElementById('squad-music').addEventListener('pause',  () => Radio._refreshUI());
