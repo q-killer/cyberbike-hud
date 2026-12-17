@@ -3803,9 +3803,10 @@ const SportEngine = {
             if (remain <= 0) {
                 STATE.sprintMode = false;
                 const avgSpd = STATE._sprintSpdSum / Math.max(1, STATE._sprintFrames);
-                if (avgSpd > STATE.sprintBest) STATE.sprintBest = avgSpd;
+                const isPR = avgSpd > STATE.sprintBest;   // check before updating, or PR never shows
+                if (isPR) STATE.sprintBest = avgSpd;
                 vibrate([300, 100, 300]);
-                HazardEngine.showToast(`🏁 SPRINT: ${avgSpd.toFixed(1)} MPH ${avgSpd > STATE.sprintBest ? ' PR!' : ''}`);
+                HazardEngine.showToast(`🏁 SPRINT: ${avgSpd.toFixed(1)} MPH ${isPR ? ' PR!' : ''}`);
             } else {
                 STATE._sprintSpdSum  = (STATE._sprintSpdSum  || 0) + STATE.spdMph;
                 STATE._sprintFrames  = (STATE._sprintFrames  || 0) + 1;
